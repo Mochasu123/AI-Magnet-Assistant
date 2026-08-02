@@ -153,22 +153,12 @@
 
     <div class="add-engine-section">
       <div class="section-header">
-        <h2>{{ $t('pages.engines.add.title') }} <span class="experimental-note">{{ $t('pages.engines.add.experimental') }}</span></h2>
+        <h2>{{ $t('pages.engines.add.title') }}</h2>
         <p>{{ $t('pages.engines.add.subtitle') }}</p>
       </div>
 
       <!-- Mode Selection -->
       <div class="mode-selection">
-        <label class="mode-option">
-          <input type="radio" v-model="addEngineMode" value="auto" />
-          <span class="radio-mark"></span>
-          {{ $t('pages.engines.add.mode.auto') }}
-        </label>
-        <label class="mode-option">
-          <input type="radio" v-model="addEngineMode" value="advanced" />
-          <span class="radio-mark"></span>
-          {{ $t('pages.engines.add.mode.advanced') }}
-        </label>
         <label class="mode-option">
           <input type="radio" v-model="addEngineMode" value="prowlarr" />
           <span class="radio-mark"></span>
@@ -397,7 +387,7 @@ const managingEngineId = ref<string | null>(null);
 const configuredIndexerCount = computed(() => recommendedIndexers.value.filter(indexer => indexer.configured).length);
 const configuredIndexers = computed(() => recommendedIndexers.value.filter(indexer => indexer.configured));
 
-const addEngineMode = ref('auto'); // 'advanced' or 'auto'
+const addEngineMode = ref('prowlarr'); // 自定义 HTML 引擎已隐藏，只保留 Prowlarr
 
 const newEngine = ref({
   name: '',

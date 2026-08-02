@@ -11,6 +11,10 @@ mod i18n;
 use tauri::Manager;
 use regex::Regex;
 use searcher::SearchCore;
+use std::net::{SocketAddr, TcpStream};
+use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
+use std::time::Duration;
 
 // ============ 辅助函数 ============
 
@@ -1096,13 +1100,108 @@ async fn set_app_locale_with_persistence(
     Ok(())
 }
 
+
+// ============ 本地 Prowlarr 生命周期管理 ============
+
+const PROWLARR_EXE: &str = r"C:\Tools\Prowlarr\Prowlarr.exe";
+const PROWLARR_DATA_DIR: &str = r"C:\Tools\ProwlarrData";
+const PROWLARR_URL: &str = "http://127.0.0.1:9696";
+const PROWLARR_PORT: u16 = 9696;
+
+/// 判断引擎地址是否为本地 Prowlarr
+fn is_local_prowlarr_url(url: &str) -> bool {
+    let u = url.to_ascii_lowercase();
+    u.contains("127.0.0.1") || u.contains("localhost")
+}
+
+/// 检测本地 Prowlarr 是否已在运行（探测端口）
+fn prowlarr_is_running() -> bool {
+    TcpStream::connect_timeout(
+        &SocketAddr::from(([127, 0, 0, 1], PROWLARR_PORT)),
+        Duration::from_millis(400),
+    )
+    .is_ok()
+}
+
+/// 启动本地 Prowlarr（使用独立数据目录，不弹出浏览器）
+fn start_prowlarr() -> Result<Child, String> {
+    Command::new(PROWLARR_EXE)
+        .arg(format!("-data={PROWLARR_DATA_DIR}"))
+        .arg("-nobrowser")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("无法启动 Prowlarr（{}）：{e}", PROWLARR_EXE))
+}
+
+/// 随软件退出关闭 Prowlarr：先走优雅关闭 API，超时后再强制结束
+#[derive(Default)]
+struct ProwlarrLifecycle {
+    child: Option<Child>,
+    api_key: Option<String>,
+}
+
+impl ProwlarrLifecycle {
+    fn shutdown(&mut self) {
+        if let Some(api_key) = self.api_key.as_deref() {
+            let client = reqwest::blocking::Client::builder()
+                .timeout(Duration::from_secs(3))
+                .build();
+            if let Ok(client) = client {
+                let _ = client
+                    .post(format!("{PROWLARR_URL}/api/v1/system/shutdown"))
+                    .header("X-Api-Key", api_key)
+                    .send();
+            }
+        }
+
+        if let Some(mut child) = self.child.take() {
+            // 最多等 6 秒让 Prowlarr 优雅退出，否则强制结束
+            for _ in 0..30 {
+                match child.try_wait() {
+                    Ok(Some(_)) => return,
+                    Ok(None) => std::thread::sleep(Duration::from_millis(200)),
+                    Err(_) => break,
+                }
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            println!("Prowlarr 已随软件退出");
+        }
+    }
+}
 fn main() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // 初始化应用状态
             let app_state = app_state::init_app_state(app.handle())
                 .expect("Failed to initialize app state");
+
+            // 本地 Prowlarr 随软件启停：软件启动时若 Prowlarr 未运行则自动拉起
+            let local_prowlarr = app_state::get_all_engines(&app_state)
+                .into_iter()
+                .find(|e| e.is_enabled && e.engine_type == "prowlarr" && is_local_prowlarr_url(&e.url_template));
+
+            let mut lifecycle = ProwlarrLifecycle::default();
+            if let Some(engine) = local_prowlarr {
+                lifecycle.api_key = if engine.api_key.trim().is_empty() {
+                    None
+                } else {
+                    Some(engine.api_key.clone())
+                };
+                if !prowlarr_is_running() {
+                    match start_prowlarr() {
+                        Ok(child) => {
+                            lifecycle.child = Some(child);
+                            println!("Prowlarr 已随软件启动");
+                        }
+                        Err(e) => eprintln!("Prowlarr 启动失败: {e}"),
+                    }
+                }
+            }
+            app.manage(Mutex::new(lifecycle));
             app.manage(app_state);
             Ok(())
         })
@@ -1154,6 +1253,16 @@ fn main() {
             get_app_locale,
             set_app_locale_with_persistence
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(|app_handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            if let Some(lifecycle) = app_handle.try_state::<Mutex<ProwlarrLifecycle>>() {
+                if let Ok(mut guard) = lifecycle.lock() {
+                    guard.shutdown();
+                }
+            }
+        }
+    });
 }
