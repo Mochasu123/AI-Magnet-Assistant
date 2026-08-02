@@ -1114,6 +1114,18 @@ fn is_local_prowlarr_url(url: &str) -> bool {
     u.contains("127.0.0.1") || u.contains("localhost")
 }
 
+
+/// 检测是否已有 Prowlarr 进程在运行（防止端口还没就绪时重复启动导致冲突）
+fn prowlarr_process_exists() -> bool {
+    if let Ok(output) = Command::new("tasklist")
+        .args(["/FI", "IMAGENAME eq Prowlarr.exe", "/NH"])
+        .output()
+    {
+        let text = String::from_utf8_lossy(&output.stdout).to_lowercase();
+        return text.contains("prowlarr.exe");
+    }
+    false
+}
 /// 检测本地 Prowlarr 是否已在运行（探测端口）
 fn prowlarr_is_running() -> bool {
     TcpStream::connect_timeout(
@@ -1191,7 +1203,7 @@ fn main() {
                 } else {
                     Some(engine.api_key.clone())
                 };
-                if !prowlarr_is_running() {
+                if !prowlarr_is_running() && !prowlarr_process_exists() {
                     match start_prowlarr() {
                         Ok(child) => {
                             lifecycle.child = Some(child);
