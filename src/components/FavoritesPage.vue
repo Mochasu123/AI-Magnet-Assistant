@@ -43,7 +43,7 @@
         <div class="favorite-content">
           <div class="favorite-title">{{ favorite.title }}</div>
           <div class="favorite-meta">
-            <span v-if="favorite.file_size" class="file-size">{{ favorite.file_size }}</span>
+            <span class="file-size">{{ favorite.file_size || $t('pages.favorites.item.unknownSize') }}</span>
             <span class="created-date">{{ $t('pages.favorites.item.created') }}: {{ formatDate(favorite.created_at) }}</span>
           </div>
           <div v-if="favorite.file_list && favorite.file_list.length > 0" class="file-list">

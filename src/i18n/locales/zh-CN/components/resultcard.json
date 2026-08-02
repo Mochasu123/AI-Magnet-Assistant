@@ -2,6 +2,7 @@
   "components": {
     "resultCard": {
       "priority": "优先级",
+      "unknownSize": "未知",
       "actions": {
         "goToSource": "前往来源网址",
         "addToFavorites": "添加到收藏",

@@ -2,6 +2,7 @@
   "components": {
     "resultCard": {
       "priority": "Priority",
+      "unknownSize": "Unknown",
       "actions": {
         "goToSource": "Go to source URL",
         "addToFavorites": "Add to favorites",

@@ -217,22 +217,40 @@ function parseSizeToBytes(sizeStr: string): number {
   return value * (multipliers[unit] || 1);
 }
 
+function sizeRank(result: any): number {
+  const s = String(result.file_size || '');
+  if (!s) return 0;
+  return parseSizeToBytes(s) > 0 ? 2 : 1;
+}
+
 function normalizeSearchResults(input: any[]): any[] {
   const query = keyword.value.trim().toLowerCase();
-  const seen = new Set<string>();
+  const seen = new Map<string, any>();
+  let seq = 0;
+  const out: any[] = [];
 
-  return input.filter((result: any) => {
+  for (const result of input) {
     if (titleMustContainKeyword.value && query && !String(result.title || '').toLowerCase().includes(query)) {
-      return false;
+      continue;
     }
 
     const magnet = String(result.magnet_link || '');
     const btih = magnet.match(/urn:btih:([^&]+)/i)?.[1]?.toLowerCase();
-    const key = btih || magnet.toLowerCase() || String(result.source_url || result.title || '');
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+    const key = btih || magnet.toLowerCase() || String(result.source_url || result.title || '') || `no-key-${seq++}`;
+
+    const existing = seen.get(key);
+    if (!existing) {
+      seen.set(key, result);
+      out.push(result);
+      continue;
+    }
+    if (sizeRank(result) > sizeRank(existing)) {
+      const index = out.indexOf(existing);
+      seen.set(key, result);
+      if (index >= 0) out[index] = result;
+    }
+  }
+  return out;
 }
 
 async function onSortChange() {

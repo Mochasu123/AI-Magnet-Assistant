@@ -16,6 +16,7 @@
       },
       "item": {
         "fileSize": "File Size",
+        "unknownSize": "Unknown",
         "created": "Added",
         "files": "Files",
         "filesCount": "Files ({count})",

@@ -17,6 +17,7 @@
       },
       "item": {
         "fileSize": "文件大小",
+        "unknownSize": "未知",
         "created": "添加时间",
         "files": "文件",
         "filesCount": "文件（{count}个）",

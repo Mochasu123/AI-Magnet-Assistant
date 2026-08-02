@@ -133,9 +133,9 @@ async function quickDownload(magnetLink: string | undefined) {
             </button>
           </div>
         </div>
-        <div class="metadata-row" v-if="fileSize || uploadDate || analysis">
+        <div class="metadata-row">
           <div class="metadata-left">
-            <span v-if="fileSize" class="file-size">📁 {{ fileSize }}</span>
+            <span class="file-size">📁 {{ fileSize || $t('components.resultCard.unknownSize') }}</span>
             <span v-if="uploadDate" class="upload-date">📅 {{ uploadDate }}</span>
             <span v-if="analysis && analysis.purity_score" class="purity-score">
               🎯 {{ $t('components.resultCard.analysis.score') }}: {{ analysis.purity_score }}

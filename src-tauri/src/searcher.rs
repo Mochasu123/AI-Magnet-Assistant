@@ -283,14 +283,17 @@ impl SearchProvider for ProwlarrProvider {
 }
 
 fn format_bytes(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
-    let mut value = bytes as f64;
-    let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
-        value /= 1024.0;
-        unit += 1;
+    const KB: f64 = 1024.0;
+    const MB: f64 = 1024.0 * 1024.0;
+    const GB: f64 = 1024.0 * 1024.0 * 1024.0;
+    let value = bytes as f64;
+    if value >= GB {
+        format!("{:.1} GB", value / GB)
+    } else if value >= MB {
+        format!("{:.1} MB", value / MB)
+    } else {
+        format!("{:.1} KB", value / KB)
     }
-    format!("{value:.2} {}", UNITS[unit])
 }
 
 /// 通用搜索引擎提供商，支持自定义URL模板和AI智能识别
@@ -948,7 +951,7 @@ mod tests {
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].title, "Allowed");
         assert_eq!(results[0].magnet_link, "magnet:?xt=urn:btih:allowed");
-        assert_eq!(results[0].file_size.as_deref(), Some("1.00 GB"));
+        assert_eq!(results[0].file_size.as_deref(), Some("1.0 GB"));
     }
 
     #[test]
@@ -972,14 +975,33 @@ mod tests {
 }
 
 fn deduplicate_by_btih(results: Vec<SearchResult>) -> Vec<SearchResult> {
-    let mut seen = std::collections::HashSet::new();
-    results
-        .into_iter()
-        .filter(|result| {
-            let key = btih_key(&result.magnet_link).unwrap_or_else(|| result.magnet_link.to_lowercase());
-            seen.insert(key)
-        })
-        .collect()
+    fn size_rank(file_size: &Option<String>) -> u8 {
+        match file_size.as_deref() {
+            Some(size) if !size.starts_with("0.0") => 2,
+            Some(_) => 1,
+            None => 0,
+        }
+    }
+
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut out: Vec<SearchResult> = Vec::new();
+    for result in results {
+        let key = btih_key(&result.magnet_link).unwrap_or_else(|| result.magnet_link.to_lowercase());
+        match seen.get(&key).copied() {
+            Some(index) => {
+                let existing_rank = size_rank(&out[index].file_size);
+                let new_rank = size_rank(&result.file_size);
+                if new_rank > existing_rank {
+                    out[index] = result;
+                }
+            }
+            None => {
+                seen.insert(key, out.len());
+                out.push(result);
+            }
+        }
+    }
+    out
 }
 
 fn btih_key(magnet_link: &str) -> Option<String> {
