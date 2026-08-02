@@ -26,7 +26,7 @@ The project's root directory structure follows the standard layout for a Tauri p
 *   `package.json`: **Core frontend configuration file**. Defines the project name, version, npm package dependencies, and executable scripts.
 *   `package-lock.json`: **Frontend dependency lock file**. Ensures consistency of dependency versions.
 *   `public/`: Stores static assets that do not require compilation.
-*   `README.md` & `README.zh-CN.md`: The project's readme files.
+*   `README.md` & `README.en.md`: The project's readme files.
 *   `run/`: A directory for executable scripts, such as automated environment setup scripts.
 *   `src/`: **Frontend source code directory**.
 *   `src-tauri/`: **Backend source code directory**.
@@ -180,7 +180,7 @@ This call will trigger the execution of the Rust backend's `search_multi_page` f
 *   `package.json`: **前端核心配置文件**。定义项目名称、版本、依赖的npm包及可执行脚本。
 *   `package-lock.json`: **前端依赖锁定文件**。确保依赖版本的一致性。
 *   `public/`: 存放无需编译的静态资源。
-*   `README.md` & `README.zh-CN.md`: 项目说明书。
+*   `README.md` & `README.en.md`: 项目说明书。
 *   `run/`: 存放可执行脚本的目录，如自动化环境配置脚本。
 *   `src/`: **前端源代码目录**。
 *   `src-tauri/`: **后端源代码目录**。
